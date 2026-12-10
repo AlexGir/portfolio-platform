@@ -1,13 +1,37 @@
 import { z } from 'zod';
 
 /**
+ * Wraps a schema so that a variable which is present but empty counts as
+ * absent, and its `.optional()` or `.default()` applies.
+ *
+ * `infra/prod.env.example` ships `RESEND_API_KEY=` with nothing after the sign,
+ * so a `.env` copied from it hands the process an empty string, not
+ * `undefined`. `.optional()` only ever accepts `undefined`, so that empty value
+ * reaches `.min(1)` and the API throws at startup. It happened on the sibling
+ * repo portfolio-dev on 10 December 2026: the container crash-looped and
+ * Traefik answered 404 for want of anything to route.
+ *
+ * It has not happened here only because this `.env` was filled with a real key
+ * from the start. The stakes are higher though: this API also serves auth and
+ * the dashboard, so the same empty line would take the whole site's backend
+ * down, not just its contact form.
+ *
+ * Only the optional and defaulted fields are wrapped. Everything required
+ * below keeps rejecting an empty value, which is the point: a blank
+ * `JWT_ACCESS_SECRET` must stop the boot, loudly.
+ */
+function envValue<T extends z.ZodTypeAny>(schema: T) {
+  return z.preprocess((value) => (value === '' ? undefined : value), schema);
+}
+
+/**
  * Schema for the process environment. Every variable the API needs is declared
  * here; the process refuses to start if one is missing or malformed
  * (see {@link loadConfig}).
  */
 const envSchema = z.object({
-  NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
-  API_PORT: z.coerce.number().int().positive().default(4000),
+  NODE_ENV: envValue(z.enum(['development', 'test', 'production']).default('development')),
+  API_PORT: envValue(z.coerce.number().int().positive().default(4000)),
   /** Browser origin allowed by CORS (the web app). */
   WEB_ORIGIN: z.string().url(),
   /** Public base URL of this API, used to build OAuth callback URLs. */
@@ -26,9 +50,9 @@ const envSchema = z.object({
    * Resend account exists. When they are absent, `POST /contact` answers 503
    * and the web form falls back to a plain mailto link.
    */
-  RESEND_API_KEY: z.string().min(1).optional(),
-  CONTACT_FROM_EMAIL: z.string().email().optional(),
-  CONTACT_TO_EMAIL: z.string().email().optional(),
+  RESEND_API_KEY: envValue(z.string().min(1).optional()),
+  CONTACT_FROM_EMAIL: envValue(z.string().email().optional()),
+  CONTACT_TO_EMAIL: envValue(z.string().email().optional()),
 });
 
 export type AppConfig = Readonly<

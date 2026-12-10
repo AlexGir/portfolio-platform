@@ -50,4 +50,35 @@ describe('loadConfig', () => {
   it('rejects a non-URL API_PUBLIC_URL', () => {
     expect(() => loadConfig({ ...base, API_PUBLIC_URL: 'not-a-url' })).toThrow(/API_PUBLIC_URL/);
   });
+
+  it('treats an empty contact variable as absent, like a .env copied from the example', () => {
+    // `infra/prod.env.example` ships `RESEND_API_KEY=` with nothing after it, so
+    // a .env copied from it passes '' rather than undefined. `.optional()` only
+    // accepts undefined, so the empty value used to reach `.min(1)` and throw at
+    // startup. It took the sibling API down on 10 December 2026; here it would
+    // take auth and the dashboard with it.
+    const config = loadConfig({
+      ...base,
+      RESEND_API_KEY: '',
+      CONTACT_FROM_EMAIL: '',
+      CONTACT_TO_EMAIL: '',
+    });
+    expect(config.RESEND_API_KEY).toBeUndefined();
+    expect(config.CONTACT_FROM_EMAIL).toBeUndefined();
+    expect(config.CONTACT_TO_EMAIL).toBeUndefined();
+  });
+
+  it('falls back to the defaults when a defaulted variable is left empty', () => {
+    const config = loadConfig({ ...base, NODE_ENV: '', API_PORT: '' });
+    expect(config.NODE_ENV).toBe('development');
+    expect(config.API_PORT).toBe(4000);
+  });
+
+  it('still rejects an empty required variable, which has no fallback', () => {
+    // The point of the fix is not to be lenient: a blank secret must stop the
+    // boot rather than look absent and be defaulted away.
+    expect(() => loadConfig({ ...base, JWT_ACCESS_SECRET: '' })).toThrow(/JWT_ACCESS_SECRET/);
+    expect(() => loadConfig({ ...base, WEB_ORIGIN: '' })).toThrow(/WEB_ORIGIN/);
+    expect(() => loadConfig({ ...base, DATABASE_URL: '' })).toThrow(/DATABASE_URL/);
+  });
 });
