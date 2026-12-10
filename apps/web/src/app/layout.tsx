@@ -1,6 +1,6 @@
 import type { Metadata, Viewport } from 'next';
 import type { ReactNode } from 'react';
-import { Fraunces, Inter, JetBrains_Mono } from 'next/font/google';
+import localFont from 'next/font/local';
 import './globals.css';
 import { ThemeScript } from '@/components/theme-script';
 import { AuthProvider } from '@/lib/auth-context';
@@ -16,26 +16,44 @@ import { env } from '@/lib/env';
 const OG_IMAGE = '/og.png';
 const OG_ALT = `${profile.name} — ${profile.role}`;
 
-const sans = Inter({
-  subsets: ['latin'],
+/**
+ * The font files are **committed** (`src/app/fonts`, latin subset, ~350 kB)
+ * rather than fetched by `next/font/google` during the build.
+ *
+ * That fetch has already failed a CI job here while the same commit passed
+ * minutes earlier in another job, and it did so twice in four days on the
+ * revision app, under two different error messages depending on the bundler.
+ * A red build on `main` silently skips the deploy, so production stays on the
+ * previous version for a reason that is not in the code. A build should
+ * depend on nothing but the repository.
+ *
+ * These are the very files Google was serving: Next still hashes them,
+ * preloads them and caches them immutably, so nothing changes on screen.
+ */
+const sans = localFont({
+  src: './fonts/inter-latin.woff2',
   variable: '--font-inter',
   display: 'swap',
+  weight: '100 900',
 });
 
-const display = Fraunces({
-  subsets: ['latin'],
+const display = localFont({
+  // Both cuts of the variable face: the italic is drawn, not slanted by the
+  // browser.
+  src: [
+    { path: './fonts/fraunces-latin.woff2', style: 'normal', weight: '100 900' },
+    { path: './fonts/fraunces-latin-italic.woff2', style: 'italic', weight: '100 900' },
+  ],
   variable: '--font-fraunces',
-  axes: ['opsz', 'SOFT', 'WONK'],
-  style: ['normal', 'italic'],
   display: 'swap',
 });
 
 /** Labels, numerals and metadata — the "system annotation" voice of the layout. */
-const mono = JetBrains_Mono({
-  subsets: ['latin'],
+const mono = localFont({
+  src: './fonts/jetbrains-mono-latin.woff2',
   variable: '--font-jetbrains-mono',
-  weight: ['400', '500'],
   display: 'swap',
+  weight: '400 500',
 });
 
 /**
