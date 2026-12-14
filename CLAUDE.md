@@ -148,6 +148,11 @@ Cibler un package : `pnpm --filter @portfolio/shared test`.
   couverts par Playwright.
 - **Secrets** : jamais commités. `.env.example` documente chaque variable ; l'app échoue au
   démarrage si une variable requise manque (validation Zod de `process.env`).
+- **Une variable d'environnement vide n'est pas absente.** `RESEND_API_KEY=` vaut `''`, que
+  `.optional()` refuse : l'API tomberait au démarrage, authentification et dashboard
+  compris. Les champs facultatifs ou à valeur par défaut passent par `envValue()` dans
+  `apps/api/src/config/env.ts`. Les champs obligatoires restent stricts, c'est voulu : un
+  secret vide doit arrêter le démarrage. Le cas s'est produit sur `portfolio-dev`.
 - **Commits** : messages courts à l'impératif. Une PR = une couche / une intention.
 
 ### État d'avancement
